@@ -1,0 +1,55 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: products-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/storedb
+    username: storeuser
+    password: storepass
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: products
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+    show-sql: false
+  flyway:
+    schemas: products
+    locations: classpath:db/migration
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:my-super-secret-key-for-dev-only-change-in-prod}
+    expiration: 3600
+  internal-api-key: ${INTERNAL_API_KEY:internal-secret-key-change-in-prod}
+  inventory-service-url: ${INVENTORY_SERVICE_URL:http://localhost:8082}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  rate-limit:
+    max-requests-per-minute: 100
+  users:
+    - username: admin
+      password: admin123
+      roles: [ADMIN]
+    - username: user
+      password: user123
+      roles: [USER]
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  level:
+    com.store: INFO
+    org.springframework.security: WARN

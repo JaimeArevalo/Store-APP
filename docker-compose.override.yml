@@ -1,0 +1,6 @@
+# Override para desarrollo local - usa URLs de localhost para el frontend
+services:
+  frontend:
+    environment:
+      VITE_API_PRODUCTS_URL: http://localhost:8081
+      VITE_API_INVENTORY_URL: http://localhost:8082

@@ -1,0 +1,766 @@
+{
+  "info": {
+    "name": "Store API - Complete Collection",
+    "description": "Colección completa para Products Service (8081) e Inventory Service (8082). Ejecuta 'Login - Admin' primero para obtener el token automáticamente.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrlProducts",  "value": "http://localhost:8081", "type": "string" },
+    { "key": "baseUrlInventory", "value": "http://localhost:8082", "type": "string" },
+    { "key": "token",            "value": "",                      "type": "string",  "description": "Auto-filled after Login" },
+    { "key": "productId",        "value": "",                      "type": "string",  "description": "Auto-filled after Create Product" },
+    { "key": "purchaseId",       "value": "",                      "type": "string",  "description": "Auto-filled after Execute Purchase" },
+    { "key": "apiKey",           "value": "internal-secret-key-change-in-prod", "type": "string" }
+  ],
+  "item": [
+
+    {
+      "name": "🔐 Auth",
+      "item": [
+        {
+          "name": "Login - Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.token) {",
+                  "    pm.collectionVariables.set('token', json.token);",
+                  "    console.log('Token guardado. Expira en: ' + json.expiresIn + 's');",
+                  "}",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Tiene token', () => pm.expect(json.token).to.be.a('string'));",
+                  "pm.test('Tiene expiresIn', () => pm.expect(json.expiresIn).to.be.a('number'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrlProducts}}/api/v1/auth/login",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin123\"\n}"
+            },
+            "description": "Autentica como ADMIN. El token se guarda automáticamente en la variable 'token'."
+          }
+        },
+        {
+          "name": "Login - User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.token) {",
+                  "    pm.collectionVariables.set('token', json.token);",
+                  "    console.log('Token de USER guardado');",
+                  "}",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrlProducts}}/api/v1/auth/login",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"user\",\n  \"password\": \"user123\"\n}"
+            },
+            "description": "Autentica como USER (rol limitado: no puede crear/editar/eliminar productos)."
+          }
+        },
+        {
+          "name": "Login - Credenciales inválidas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrlProducts}}/api/v1/auth/login",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"wrong\"\n}"
+            },
+            "description": "Debe retornar 401 Unauthorized."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "📦 Products",
+      "item": [
+        {
+          "name": "List Products - Paginado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "var json = pm.response.json();",
+                  "pm.test('Tiene data array', () => pm.expect(json.data).to.be.an('array'));",
+                  "pm.test('Tiene meta', () => pm.expect(json.meta).to.have.property('page'));",
+                  "pm.test('Tiene links', () => pm.expect(json.links).to.exist);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrlProducts}}/api/v1/products?page=0&size=10",
+              "host": ["{{baseUrlProducts}}"],
+              "path": ["api", "v1", "products"],
+              "query": [
+                { "key": "page", "value": "0", "description": "Número de página (base 0)" },
+                { "key": "size", "value": "10", "description": "Elementos por página (máx 100)" }
+              ]
+            },
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "description": "Lista todos los productos con paginación. Responde en formato JSON:API."
+          }
+        },
+        {
+          "name": "List Products - Filtrar por ACTIVE",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrlProducts}}/api/v1/products?status=ACTIVE&page=0&size=10",
+              "host": ["{{baseUrlProducts}}"],
+              "path": ["api", "v1", "products"],
+              "query": [
+                { "key": "status", "value": "ACTIVE", "description": "ACTIVE | INACTIVE" },
+                { "key": "page",   "value": "0" },
+                { "key": "size",   "value": "10" }
+              ]
+            },
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "description": "Filtra productos por status. Valores: ACTIVE, INACTIVE."
+          }
+        },
+        {
+          "name": "List Products - Búsqueda por texto",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrlProducts}}/api/v1/products?search=SKU&page=0&size=10",
+              "host": ["{{baseUrlProducts}}"],
+              "path": ["api", "v1", "products"],
+              "query": [
+                { "key": "search", "value": "SKU", "description": "Busca en nombre y SKU (case-insensitive)" },
+                { "key": "page",   "value": "0" },
+                { "key": "size",   "value": "10" }
+              ]
+            },
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "description": "Búsqueda full-text en SKU y nombre del producto."
+          }
+        },
+        {
+          "name": "List Products - Ordenar por precio",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrlProducts}}/api/v1/products?sort=price_asc&page=0&size=10",
+              "host": ["{{baseUrlProducts}}"],
+              "path": ["api", "v1", "products"],
+              "query": [
+                { "key": "sort", "value": "price_asc", "description": "price_asc | price_desc | created_at_asc | created_at_desc" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
+            },
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "description": "Opciones de sort: price_asc, price_desc, created_at_asc, created_at_desc."
+          }
+        },
+        {
+          "name": "Get Product by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "var json = pm.response.json();",
+                  "pm.test('JSON:API - tiene data.type', () => pm.expect(json.data.type).to.eql('products'));",
+                  "pm.test('JSON:API - tiene data.attributes', () => pm.expect(json.data.attributes).to.exist);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrlProducts}}/api/v1/products/{{productId}}",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "description": "Obtiene un producto por UUID. Usa la variable {{productId}} auto-filled por 'Create Product'."
+          }
+        },
+        {
+          "name": "Get Product by SKU (interno)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrlProducts}}/api/v1/products/sku/SKU-001",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "description": "Endpoint interno usado por inventory-service para validar productos. Protegido también por JWT."
+          }
+        },
+        {
+          "name": "Create Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "var json = pm.response.json();",
+                  "pm.test('JSON:API - tipo products', () => pm.expect(json.data.type).to.eql('products'));",
+                  "if (json.data && json.data.id) {",
+                  "    pm.collectionVariables.set('productId', json.data.id);",
+                  "    console.log('productId guardado: ' + json.data.id);",
+                  "}",
+                  "pm.test('Tiene SKU', () => pm.expect(json.data.attributes.sku).to.exist);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrlProducts}}/api/v1/products",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SKU-POSTMAN-01\",\n  \"name\": \"Producto de prueba Postman\",\n  \"price\": 149999.99,\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "description": "Crea un producto (requiere rol ADMIN). El UUID del producto creado se guarda en {{productId}}.\n\nNotas:\n- SKU debe ser único (alphanumeric, guiones, máx 50 chars)\n- price >= 0\n- status: ACTIVE | INACTIVE"
+          }
+        },
+        {
+          "name": "Create Product - SKU duplicado (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 409 Conflict', () => pm.response.to.have.status(409));",
+                  "var json = pm.response.json();",
+                  "pm.test('Error code SKU_CONFLICT', () => pm.expect(json.errors[0].code).to.eql('SKU_CONFLICT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrlProducts}}/api/v1/products",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SKU-POSTMAN-01\",\n  \"name\": \"Producto duplicado\",\n  \"price\": 50.00,\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "description": "Intenta crear un producto con SKU ya existente → debe retornar 409 SKU_CONFLICT."
+          }
+        },
+        {
+          "name": "Create Product - Precio inválido (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrlProducts}}/api/v1/products",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SKU-BAD\",\n  \"name\": \"Producto con precio negativo\",\n  \"price\": -1,\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "description": "Debe fallar con 422 Unprocessable Entity por precio negativo."
+          }
+        },
+        {
+          "name": "Update Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "var json = pm.response.json();",
+                  "pm.test('Nombre actualizado', () => pm.expect(json.data.attributes.name).to.eql('Producto actualizado via Postman'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrlProducts}}/api/v1/products/{{productId}}",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SKU-POSTMAN-01\",\n  \"name\": \"Producto actualizado via Postman\",\n  \"price\": 149999.99,\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "description": "Actualiza un producto existente (requiere ADMIN). Usa {{productId}}."
+          }
+        },
+        {
+          "name": "Delete Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 204 No Content', () => pm.response.to.have.status(204));",
+                  "pm.collectionVariables.set('productId', '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrlProducts}}/api/v1/products/{{productId}}",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "description": "Elimina un producto. Falla con 409 si el producto tiene inventario asignado (available > 0).\n\nRequiere rol ADMIN."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "🏭 Inventory",
+      "item": [
+        {
+          "name": "Get Inventory",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "var json = pm.response.json();",
+                  "pm.test('JSON:API - tipo inventory', () => pm.expect(json.data.type).to.eql('inventory'));",
+                  "pm.test('Tiene available', () => pm.expect(json.data.attributes.available).to.be.a('number'));",
+                  "pm.test('Tiene reserved', () => pm.expect(json.data.attributes.reserved).to.be.a('number'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrlInventory}}/api/v1/inventory/{{productId}}",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "description": "Obtiene el inventario de un producto. Responde con available (stock disponible) y reserved (en proceso)."
+          }
+        },
+        {
+          "name": "Update Stock - Setear 100 unidades",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "var json = pm.response.json();",
+                  "pm.test('Available = 100', () => pm.expect(json.data.attributes.available).to.eql(100));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrlInventory}}/api/v1/inventory/{{productId}}",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"available\": 100\n}"
+            },
+            "description": "Ajusta el stock disponible de un producto. Requiere rol ADMIN.\n\nEste endpoint es usado también por el frontend al crear un producto con stock inicial."
+          }
+        },
+        {
+          "name": "Update Stock - Vaciar (0 unidades)",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrlInventory}}/api/v1/inventory/{{productId}}",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"available\": 0\n}"
+            },
+            "description": "Vacía el stock (útil antes de eliminar el producto para evitar el error 409)."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "🛒 Purchases",
+      "item": [
+        {
+          "name": "Execute Purchase",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Genera un UUID único para idempotency-key si no hay uno guardado",
+                  "pm.variables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "var json = pm.response.json();",
+                  "pm.test('JSON:API - tipo purchases', () => pm.expect(json.data.type).to.eql('purchases'));",
+                  "pm.test('Status SUCCESS', () => pm.expect(json.data.attributes.status).to.eql('SUCCESS'));",
+                  "if (json.data && json.data.id) {",
+                  "    pm.collectionVariables.set('purchaseId', json.data.id);",
+                  "    console.log('purchaseId guardado: ' + json.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrlInventory}}/api/v1/purchases",
+            "header": [
+              { "key": "Authorization",   "value": "Bearer {{token}}" },
+              { "key": "Content-Type",    "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}", "description": "UUID único por request. Reutilizar el mismo key retorna el resultado cacheado (idempotencia)." }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"type\": \"purchases\",\n    \"attributes\": {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 3\n    }\n  }\n}"
+            },
+            "description": "Ejecuta una compra. Descuenta stock usando optimistic locking.\n\n**IMPORTANTE:** El header `Idempotency-Key` es obligatorio y debe ser un UUID único. Reenviar el mismo key retorna el resultado original sin procesar de nuevo.\n\nFormato del body: JSON:API\n- `productId`: UUID del producto (usar {{productId}})\n- `quantity`: entero > 0"
+          }
+        },
+        {
+          "name": "Execute Purchase - Test Idempotencia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Con mismo Idempotency-Key debe retornar 200 (no 201) con el resultado cacheado",
+                  "var status = pm.response.code;",
+                  "pm.test('Idempotencia: 200 o 201', () => pm.expect([200, 201]).to.include(status));",
+                  "var json = pm.response.json();",
+                  "pm.test('Status SUCCESS (resultado cacheado)', () => pm.expect(json.data.attributes.status).to.eql('SUCCESS'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrlInventory}}/api/v1/purchases",
+            "header": [
+              { "key": "Authorization",   "value": "Bearer {{token}}" },
+              { "key": "Content-Type",    "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "TEST-IDEMPOTENCY-FIXED-KEY-001", "description": "Key FIJA - al reenviar este request el stock NO se descuenta de nuevo." }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"type\": \"purchases\",\n    \"attributes\": {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1\n    }\n  }\n}"
+            },
+            "description": "Envía DOS veces este request con el MISMO Idempotency-Key fijo. La segunda vez debe retornar el resultado cacheado sin descontar stock de nuevo."
+          }
+        },
+        {
+          "name": "Execute Purchase - Stock insuficiente (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 409 Conflict', () => pm.response.to.have.status(409));",
+                  "var json = pm.response.json();",
+                  "pm.test('Error INSUFFICIENT_STOCK', () => pm.expect(json.errors[0].code).to.eql('INSUFFICIENT_STOCK'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrlInventory}}/api/v1/purchases",
+            "header": [
+              { "key": "Authorization",   "value": "Bearer {{token}}" },
+              { "key": "Content-Type",    "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"type\": \"purchases\",\n    \"attributes\": {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 99999\n    }\n  }\n}"
+            },
+            "description": "Intenta comprar más unidades de las disponibles → debe retornar 409 INSUFFICIENT_STOCK."
+          }
+        },
+        {
+          "name": "Execute Purchase - Sin Idempotency-Key (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrlInventory}}/api/v1/purchases",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"type\": \"purchases\",\n    \"attributes\": {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1\n    }\n  }\n}"
+            },
+            "description": "Sin el header Idempotency-Key → debe retornar 400 Bad Request."
+          }
+        },
+        {
+          "name": "Get Purchase Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "var json = pm.response.json();",
+                  "pm.test('JSON:API - tipo purchases', () => pm.expect(json.data.type).to.eql('purchases'));",
+                  "pm.test('Tiene status', () => pm.expect(['SUCCESS', 'FAILED']).to.include(json.data.attributes.status));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrlInventory}}/api/v1/purchases/{{purchaseId}}",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "description": "Consulta el estado de una compra por ID. Usa {{purchaseId}} auto-filled por 'Execute Purchase'."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "🏥 Health & Monitoring",
+      "item": [
+        {
+          "name": "Products Service - Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "var json = pm.response.json();",
+                  "pm.test('Status UP', () => pm.expect(json.status).to.eql('UP'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrlProducts}}/actuator/health",
+            "description": "Health check del products-service. No requiere autenticación."
+          }
+        },
+        {
+          "name": "Inventory Service - Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "var json = pm.response.json();",
+                  "pm.test('Status UP', () => pm.expect(json.status).to.eql('UP'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrlInventory}}/actuator/health",
+            "description": "Health check del inventory-service. No requiere autenticación."
+          }
+        },
+        {
+          "name": "Products Service - Health Liveness",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrlProducts}}/actuator/health/liveness",
+            "description": "Liveness probe (para Kubernetes/Docker health checks)."
+          }
+        },
+        {
+          "name": "Inventory Service - Health Liveness",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrlInventory}}/actuator/health/liveness",
+            "description": "Liveness probe del inventory-service."
+          }
+        },
+        {
+          "name": "Products Service - Metrics",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrlProducts}}/actuator/metrics",
+            "description": "Lista todas las métricas disponibles. Para obtener una métrica específica: /actuator/metrics/http.server.requests"
+          }
+        },
+        {
+          "name": "Inventory Service - Metrics",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrlInventory}}/actuator/metrics",
+            "description": "Lista todas las métricas del inventory-service."
+          }
+        },
+        {
+          "name": "Inventory Service - CircuitBreaker Metrics",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrlInventory}}/actuator/metrics/resilience4j.circuitbreaker.state",
+            "description": "Métrica específica del Circuit Breaker hacia products-service.\nEstados posibles: CLOSED (normal), OPEN (corto-circuito activado), HALF_OPEN (probando)."
+          }
+        },
+        {
+          "name": "Products Service - Prometheus",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrlProducts}}/actuator/prometheus",
+            "description": "Métricas en formato Prometheus (scraping). Incluye contadores de requests, JVM memory, hikari pool, etc."
+          }
+        },
+        {
+          "name": "Inventory Service - Prometheus",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrlInventory}}/actuator/prometheus",
+            "description": "Métricas Prometheus del inventory-service."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "🔒 Rate Limit & Security",
+      "item": [
+        {
+          "name": "Sin token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrlProducts}}/api/v1/products",
+            "description": "Request sin token JWT → debe retornar 401."
+          }
+        },
+        {
+          "name": "Token expirado/inválido (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrlProducts}}/api/v1/products",
+            "header": [
+              { "key": "Authorization", "value": "Bearer token.invalido.aqui" }
+            ],
+            "description": "Token JWT malformado → debe retornar 401."
+          }
+        },
+        {
+          "name": "USER intenta crear producto (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Primero haz 'Login - User', luego ejecuta esto",
+                  "pm.test('Status 403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrlProducts}}/api/v1/products",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SKU-NO-PERM\",\n  \"name\": \"Sin permisos\",\n  \"price\": 10.00,\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "description": "⚠️ IMPORTANTE: primero ejecuta 'Login - User' para tener token de rol USER.\nLuego este request debe fallar con 403 Forbidden porque solo ADMIN puede crear productos."
+          }
+        }
+      ]
+    }
+
+  ]
+}

@@ -1,0 +1,30 @@
+# Maven
+**/target/
+**/.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+.DS_Store
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/*.local
+frontend/.env.local
+
+# Env (no subir secretos)
+.env
+.env.local
+.env.production
+
+# Documentación personal (Word)
+docs/*.docx
+
+# Logs
+*.log

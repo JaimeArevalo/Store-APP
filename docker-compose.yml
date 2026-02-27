@@ -1,0 +1,80 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: storeuser
+      POSTGRES_PASSWORD: storepass
+      POSTGRES_DB: storedb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U storeuser -d storedb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  products-service:
+    build: ./products-service
+    restart: on-failure
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/storedb
+      SPRING_DATASOURCE_USERNAME: storeuser
+      SPRING_DATASOURCE_PASSWORD: storepass
+      JWT_SECRET: my-super-secret-key-change-in-prod
+      INTERNAL_API_KEY: internal-secret-key-change-in-prod
+      INVENTORY_SERVICE_URL: http://inventory-service:8082
+      SPRING_PROFILES_ACTIVE: docker
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  inventory-service:
+    build: ./inventory-service
+    restart: on-failure
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/storedb
+      SPRING_DATASOURCE_USERNAME: storeuser
+      SPRING_DATASOURCE_PASSWORD: storepass
+      JWT_SECRET: my-super-secret-key-change-in-prod
+      INTERNAL_API_KEY: internal-secret-key-change-in-prod
+      PRODUCTS_SERVICE_URL: http://products-service:8081
+      SPRING_PROFILES_ACTIVE: docker
+    depends_on:
+      postgres:
+        condition: service_healthy
+      products-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_PRODUCTS_URL: http://localhost:8081
+        VITE_API_INVENTORY_URL: http://localhost:8082
+    ports:
+      - "3000:80"
+    depends_on:
+      - products-service
+      - inventory-service
+
+volumes:
+  postgres_data:

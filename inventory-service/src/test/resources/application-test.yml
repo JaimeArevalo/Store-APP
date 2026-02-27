@@ -1,0 +1,56 @@
+spring:
+  datasource:
+    url: ${TEST_DATASOURCE_URL:jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MODE=PostgreSQL}
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        default_schema: public
+  flyway:
+    enabled: false
+
+app:
+  jwt-secret: dGVzdC1zZWNyZXQta2V5LW11c3QtYmUtYXQtbGVhc3QtMjU2LWJpdHM=
+  jwt-expiration: 3600
+  internal-api-key: test-internal-api-key
+  products-service-url: http://localhost:8089
+  users:
+    - username: admin
+      password: admin123
+      roles: [ ADMIN ]
+    - username: user
+      password: user123
+      roles: [ USER ]
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      products-service:
+        registerHealthIndicator: false
+        slidingWindowSize: 2
+        failureRateThreshold: 100
+        waitDurationInOpenState: 1s
+  retry:
+    instances:
+      products-service:
+        maxAttempts: 1
+  timelimiter:
+    instances:
+      products-service:
+        timeoutDuration: 5s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info
+  health:
+    readinessState:
+      enabled: true
+    livenessState:
+      enabled: true
