@@ -77,5 +77,5 @@ Esto evita que un fallo del `products-service` bloquee indefinidamente los threa
 ## 10. CORS configurable por entorno
 
 - La configuración CORS se lee desde la variable de entorno `CORS_ALLOWED_ORIGINS` (default: `http://localhost:3000`)
-- Soporta múltiples orígenes separados por coma: `https://app.vercel.app,http://localhost:3000`
-- **Por qué**: permite deployar el frontend en Vercel (o cualquier CDN) apuntando a backends en Railway/Render sin modificar el código fuente
+- Soporta múltiples orígenes separados por coma: `https://app.example.com,http://localhost:3000`
+- **Por qué**: permite cambiar el origen permitido según el entorno (dev, staging, producción) sin modificar el código fuente

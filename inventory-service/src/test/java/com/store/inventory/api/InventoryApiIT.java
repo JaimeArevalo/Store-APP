@@ -20,7 +20,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.util.Map;
 import java.util.UUID;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.*;
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -126,7 +128,7 @@ class InventoryApiIT {
         seedInventory(PRODUCT_ID, 20);
 
         // Setup WireMock for products service
-        wireMock.stubFor(get(urlPathEqualTo("/internal/products/id/" + PRODUCT_ID))
+        wireMock.stubFor(WireMock.get(urlPathEqualTo("/internal/products/id/" + PRODUCT_ID))
                 .willReturn(aResponse()
                         .withHeader("Content-Type", "application/json")
                         .withBody(VALID_PRODUCT_RESPONSE)
@@ -153,7 +155,7 @@ class InventoryApiIT {
     @DisplayName("POST purchase - idempotency: duplicate key returns same result")
     void createPurchase_idempotent() throws Exception {
         seedInventory(PRODUCT_ID, 30);
-        wireMock.stubFor(get(urlPathEqualTo("/internal/products/id/" + PRODUCT_ID))
+        wireMock.stubFor(WireMock.get(urlPathEqualTo("/internal/products/id/" + PRODUCT_ID))
                 .willReturn(aResponse()
                         .withHeader("Content-Type", "application/json")
                         .withBody(VALID_PRODUCT_RESPONSE)
@@ -187,7 +189,7 @@ class InventoryApiIT {
     @DisplayName("POST purchase - returns 409 when insufficient stock")
     void createPurchase_insufficientStock() throws Exception {
         seedInventory(PRODUCT_ID, 2);
-        wireMock.stubFor(get(urlPathEqualTo("/internal/products/id/" + PRODUCT_ID))
+        wireMock.stubFor(WireMock.get(urlPathEqualTo("/internal/products/id/" + PRODUCT_ID))
                 .willReturn(aResponse()
                         .withHeader("Content-Type", "application/json")
                         .withBody(VALID_PRODUCT_RESPONSE)
@@ -207,7 +209,7 @@ class InventoryApiIT {
     @Order(6)
     @DisplayName("POST purchase - returns 404 when product does not exist")
     void createPurchase_productNotFound() throws Exception {
-        wireMock.stubFor(get(urlPathMatching("/internal/products/id/.*"))
+        wireMock.stubFor(WireMock.get(urlPathMatching("/internal/products/id/.*"))
                 .willReturn(aResponse().withStatus(404)));
 
         String body = buildPurchaseBody(PRODUCT_ID, 1);
@@ -223,7 +225,7 @@ class InventoryApiIT {
     @Order(7)
     @DisplayName("POST purchase - returns 503 when products service is unavailable")
     void createPurchase_serviceUnavailable() throws Exception {
-        wireMock.stubFor(get(urlPathMatching("/internal/products/id/.*"))
+        wireMock.stubFor(WireMock.get(urlPathMatching("/internal/products/id/.*"))
                 .willReturn(aResponse().withStatus(500)));
 
         String body = buildPurchaseBody(PRODUCT_ID, 1);
@@ -255,7 +257,7 @@ class InventoryApiIT {
     @DisplayName("GET purchase - returns purchase details after creation")
     void getPurchase_returnsDetails() throws Exception {
         seedInventory(PRODUCT_ID, 50);
-        wireMock.stubFor(get(urlPathEqualTo("/internal/products/id/" + PRODUCT_ID))
+        wireMock.stubFor(WireMock.get(urlPathEqualTo("/internal/products/id/" + PRODUCT_ID))
                 .willReturn(aResponse()
                         .withHeader("Content-Type", "application/json")
                         .withBody(VALID_PRODUCT_RESPONSE)
